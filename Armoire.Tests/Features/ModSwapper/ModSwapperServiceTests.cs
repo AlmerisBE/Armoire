@@ -131,4 +131,52 @@ public class ModSwapperServiceTests : IDisposable {
 
         this.mockPenumbra.Received(1).ReloadMod(this.modFolderName);
     }
+
+    [Fact]
+    public void ResetMod_WithCyclicTextureProviders_DoesNotStackOverflow() {
+        // Arrange
+        var swapper = new ModSwapperService(this.mockScanner, this.mockLog, this.mockPenumbra, this.mockConfiguration, this.realJsonEngine);
+
+        this.mockConfiguration.ModifiedMods["ModA"] = new ModifiedModEntry {
+            ModName = "Mod A",
+            TextureProviders = new Dictionary<string, string> { { "top", "ModB" } }
+        };
+        this.mockConfiguration.ModifiedMods["ModB"] = new ModifiedModEntry {
+            ModName = "Mod B",
+            TextureProviders = new Dictionary<string, string> { { "top", "ModA" } }
+        };
+
+        // Act & Assert: must terminate cleanly without StackOverflowException
+        bool result = swapper.ResetMod("ModA");
+        Assert.False(result);
+        Assert.False(this.mockConfiguration.ModifiedMods.ContainsKey("ModA"));
+        Assert.False(this.mockConfiguration.ModifiedMods.ContainsKey("ModB"));
+    }
+
+    [Fact]
+    public void PerformSwap_DoesNotBinaryPatchTextureFiles() {
+        // Arrange
+        var mockPatcher = Substitute.For<IBinaryPatcher>();
+        mockPatcher
+            .PatchBinaryFile(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns("patched.mdl");
+
+        var engine = new JsonMutationEngine(mockPatcher, this.mockLog);
+        var swapper = new ModSwapperService(this.mockScanner, this.mockLog, this.mockPenumbra, this.mockConfiguration, engine);
+
+        string defaultPath = Path.Combine(this.tempModDirectory, "default_mod.json");
+        string defaultJson = @"{ ""Files"": {
+            ""chara/equipment/e0123/model/c0101e0123_top.mdl"": ""custom.mdl"",
+            ""chara/equipment/e0123/texture/v01_c0101e0123_top_d.tex"": ""custom_d.tex""
+        } }";
+        File.WriteAllText(defaultPath, defaultJson);
+
+        // Act
+        bool result = swapper.PerformSwap(this.modFolderName, "top", "e0500");
+
+        // Assert
+        Assert.True(result);
+        mockPatcher.Received(1).PatchBinaryFile(this.tempModDirectory, "custom.mdl", "e0123", "e0500");
+        mockPatcher.DidNotReceive().PatchBinaryFile(this.tempModDirectory, "custom_d.tex", Arg.Any<string>(), Arg.Any<string>());
+    }
 }

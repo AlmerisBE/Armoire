@@ -45,6 +45,7 @@ public class VanillaSearchService : IVanillaSearchService {
         }
 
         var blockedModelIds = GetModifiedModelIds(slotKey, globalState);
+        var seenModelIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in itemSheet) {
             if (item.ModelMain == 0 || string.IsNullOrEmpty(item.Name.ExtractText())) {
@@ -61,11 +62,7 @@ public class VanillaSearchService : IVanillaSearchService {
                             (slot.Ears == 1 || slot.Neck == 1 || slot.Wrists == 1 || slot.FingerR == 1 || slot.FingerL == 1) ? "a" : "e";
             string modelId = $"{prefix}{primaryId:D4}";
 
-            if (blockedModelIds.Contains(modelId)) {
-                continue;
-            }
-
-            if (results.Any(r => r.ModelId == modelId)) {
+            if (blockedModelIds.Contains(modelId) || !seenModelIds.Add(modelId)) {
                 continue;
             }
 
@@ -105,7 +102,10 @@ public class VanillaSearchService : IVanillaSearchService {
 
     private HashSet<string> GetModifiedModelIds(string slotKey, EffectiveCollectionState globalState) {
         var modifiedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var regex = new Regex($@"(e\d{{4}})_{slotKey}|(w\d{{4}})_{slotKey}|(a\d{{4}})_{slotKey}", RegexOptions.IgnoreCase);
+        var pattern = (slotKey == "wpn" || slotKey == "sub")
+            ? @"chara/weapon/(w\d{4})/"
+            : $@"([ewa]\d{{4}})_{Regex.Escape(slotKey)}(?:[._/]|$)";
+        var regex = new Regex(pattern, RegexOptions.IgnoreCase);
 
         foreach (var mod in globalState.EffectiveMods.Values.Where(m => m.IsEnabled)) {
             if (!this.scannerManager.ModCache.TryGetValue(mod.Id, out var cache)) {
@@ -125,9 +125,8 @@ public class VanillaSearchService : IVanillaSearchService {
     private void ExtractModelsFromPaths(IEnumerable<string> paths, Regex regex, HashSet<string> modifiedIds) {
         foreach (var path in paths) {
             var match = regex.Match(path);
-            if (match.Success) {
-                string modelId = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
-                modifiedIds.Add(modelId);
+            if (match.Success && match.Groups[1].Success) {
+                modifiedIds.Add(match.Groups[1].Value);
             }
         }
     }

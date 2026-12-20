@@ -8,19 +8,20 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 public class PenumbraRepository : IPenumbraRepository, IDisposable {
     private readonly IPluginLog pluginLog;
     private readonly IModScannerManager modScannerManager;
-    private readonly Dictionary<string, PenumbraCollection> collectionCache = [];
+    private Dictionary<string, PenumbraCollection> collectionCache = [];
     private readonly FileSystemWatcher? watcher;
 
-    private bool isLoading = false;
-    private bool isStale = true;
+    private int isLoading = 0;
+    private volatile bool isStale = true;
 
-    public bool IsLoading => isLoading;
-    public bool IsStale => isStale;
+    public bool IsLoading => Volatile.Read(ref this.isLoading) == 1;
+    public bool IsStale => this.isStale;
 
     public PenumbraRepository(IPluginLog pluginLog, IModScannerManager modScannerManager) {
         this.pluginLog = pluginLog;
@@ -56,17 +57,19 @@ public class PenumbraRepository : IPenumbraRepository, IDisposable {
             return null;
         }
 
-        return collectionCache.TryGetValue(collectionId, out var collection) ? collection : null;
+        var cache = Volatile.Read(ref this.collectionCache);
+        return cache.TryGetValue(collectionId, out var collection) ? collection : null;
     }
 
-    public IEnumerable<PenumbraCollection> GetAllCollections() => this.collectionCache.Values;
+    public IEnumerable<PenumbraCollection> GetAllCollections() => Volatile.Read(ref this.collectionCache).Values;
 
     public async Task SyncDataAsync() {
-        if (isLoading || !isStale) {
+        if (!this.isStale || Interlocked.CompareExchange(ref this.isLoading, 1, 0) != 0) {
             return;
         }
 
-        isLoading = true;
+        // Clear stale flag before reading so any FSW event arriving mid-sync triggers a follow-up sync
+        this.isStale = false;
 
         try {
             await Task.Run(() => {
@@ -133,15 +136,10 @@ public class PenumbraRepository : IPenumbraRepository, IDisposable {
                     } catch { /* Suppress runtime transient disk locks */ }
                 }
 
-                collectionCache.Clear();
-                foreach (var kvp in newCache) {
-                    collectionCache[kvp.Key] = kvp.Value;
-                }
-
-                this.isStale = false;
+                Volatile.Write(ref this.collectionCache, newCache);
             });
         } finally {
-            isLoading = false;
+            Volatile.Write(ref this.isLoading, 0);
         }
     }
 
@@ -153,8 +151,14 @@ public class PenumbraRepository : IPenumbraRepository, IDisposable {
         BuildLineage(activeCollectionId, visited, lineage);
 
         // 1. Resolve basic enablement hierarchy
+        // Keep HierarchyNames ordered from active (child) to inherited (parents)
         foreach (var collection in lineage) {
             state.HierarchyNames.Add(collection.Name);
+        }
+
+        // Apply settings from oldest parent down to active child so child settings take precedence
+        for (int i = lineage.Count - 1; i >= 0; i--) {
+            var collection = lineage[i];
             foreach (var kvp in collection.LocalSettings) {
                 var modId = kvp.Key;
                 var localModData = kvp.Value;
@@ -196,7 +200,7 @@ public class PenumbraRepository : IPenumbraRepository, IDisposable {
                     uint userSetting = mod.Settings.TryGetValue(kvp.Key, out var val) ? val : 0;
 
                     if (kvp.Value.Type.Equals("Multi", StringComparison.OrdinalIgnoreCase)) {
-                        for (int i = 0; i < kvp.Value.OptionPaths.Count; i++) {
+                        for (int i = 0; i < kvp.Value.OptionPaths.Count && i < 32; i++) {
                             if ((userSetting & (1u << i)) != 0) {
                                 foreach (var path in kvp.Value.OptionPaths[i]) {
                                     activeModPaths.Add(path);

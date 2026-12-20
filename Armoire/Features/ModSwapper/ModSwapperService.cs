@@ -5,6 +5,7 @@ using Armoire.Features.ModSwapper.Engines;
 using Armoire.Features.PenumbraIpc;
 using Dalamud.Plugin.Services;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -116,75 +117,95 @@ public class ModSwapperService : IModSwapperService {
     }
 
     public bool ResetMod(string modId) {
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool anyRestored = ResetModInternal(modId, visited);
+
+        if (anyRestored) {
+            this.penumbraClient.RedrawAll();
+        }
+
+        return anyRestored;
+    }
+
+    private bool ResetModInternal(string modId, HashSet<string> visited) {
+        if (string.IsNullOrEmpty(modId) || !visited.Add(modId)) {
+            return false;
+        }
+
         string rootDir = this.penumbraClient.GetModDirectory();
         if (string.IsNullOrEmpty(rootDir)) {
             return false;
         }
 
-        // --- 1. CASCADING RESET FOR TEXTURE PROVIDERS ---
-        // Before wiping the mod from memory, check if it forced any other mods to mutate (Texture Inheritance).
-        // If so, we safely trigger a reset on them as well to ensure a perfectly clean state.
+        // Capture linked texture providers before removing the current mod entry
+        List<string> linkedProviders = [];
         if (this.configuration.ModifiedMods.TryGetValue(modId, out var modEntry)) {
-            var linkedProviders = modEntry.TextureProviders.Values.Distinct().ToList();
-            foreach (var providerId in linkedProviders) {
-                if (!string.IsNullOrEmpty(providerId) && providerId != modId) {
-                    this.pluginLog.Info($"[ModSwapper] Cascading reset to linked texture provider: {providerId}");
-                    ResetMod(providerId); // Recursive call to clean the secondary mod
-                }
-            }
+            linkedProviders = modEntry.TextureProviders.Values
+                .Where(p => !string.IsNullOrEmpty(p) && !p.Equals(modId, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
-        // --- 2. LOCAL MOD CLEANUP ---
+        // --- 1. LOCAL MOD CLEANUP ---
         string fullModPath = Path.Combine(rootDir, modId);
+        bool localRestored = false;
 
-        // Failsafe: if the directory doesn't exist anymore, just clear the config
         if (!Directory.Exists(fullModPath)) {
             if (this.configuration.ModifiedMods.Remove(modId)) {
                 this.configuration.Save();
             }
-            return false;
-        }
+        } else {
+            var backupFiles = Directory.GetFiles(fullModPath, "*.armoire_bak", SearchOption.TopDirectoryOnly);
 
-        var backupFiles = Directory.GetFiles(fullModPath, "*.armoire_bak", SearchOption.TopDirectoryOnly);
-
-        // If no backups exist, the mod is likely already clean, but we ensure the config is purged.
-        if (backupFiles.Length == 0) {
-            if (this.configuration.ModifiedMods.Remove(modId)) {
-                this.configuration.Save();
-            }
-            return false;
-        }
-
-        try {
-            // Restore original JSON configurations
-            foreach (var backupPath in backupFiles) {
-                string originalFilePath = backupPath.Replace(".armoire_bak", "");
-                File.Copy(backupPath, originalFilePath, overwrite: true);
-                File.Delete(backupPath);
-            }
-
-            // Clean up all generated patched files (models, materials, imc, etc.)
-            var patchedFiles = Directory.GetFiles(fullModPath, "*_armoire.*", SearchOption.AllDirectories);
-            foreach (var file in patchedFiles) {
+            if (backupFiles.Length == 0) {
+                if (this.configuration.ModifiedMods.Remove(modId)) {
+                    this.configuration.Save();
+                }
+            } else {
                 try {
-                    File.Delete(file);
+                    const string backupSuffix = ".armoire_bak";
+                    foreach (var backupPath in backupFiles) {
+                        string originalFilePath = backupPath.EndsWith(backupSuffix, StringComparison.OrdinalIgnoreCase)
+                            ? backupPath[..^backupSuffix.Length]
+                            : backupPath;
+                        File.Copy(backupPath, originalFilePath, overwrite: true);
+                        File.Delete(backupPath);
+                    }
+
+                    // Clean up all generated patched files (models, materials, imc, etc.)
+                    var patchedFiles = Directory.GetFiles(fullModPath, "*_armoire.*", SearchOption.AllDirectories);
+                    foreach (var file in patchedFiles) {
+                        try {
+                            File.Delete(file);
+                        } catch (Exception ex) {
+                            this.pluginLog.Warning(ex, $"[ModSwapper] Failed to delete patched file: {file}");
+                        }
+                    }
+
+                    if (this.configuration.ModifiedMods.Remove(modId)) {
+                        this.configuration.Save();
+                    }
+
+                    this.penumbraClient.ReloadMod(modId);
+                    localRestored = true;
                 } catch (Exception ex) {
-                    this.pluginLog.Warning(ex, $"[ModSwapper] Failed to delete patched file: {file}");
+                    this.pluginLog.Error(ex, $"[ModSwapper] Failed to restore backup for mod {modId}");
                 }
             }
-
-            // Remove from memory
-            if (this.configuration.ModifiedMods.Remove(modId)) {
-                this.configuration.Save();
-            }
-
-            this.penumbraClient.ReloadMod(modId);
-            this.penumbraClient.RedrawAll();
-            return true;
-
-        } catch (Exception ex) {
-            this.pluginLog.Error(ex, $"[ModSwapper] Failed to restore backup for mod {modId}");
-            return false;
         }
+
+        // --- 2. CASCADING RESET FOR TEXTURE PROVIDERS ---
+        // Only reset a linked provider if no other modified mod still depends on it
+        foreach (var providerId in linkedProviders) {
+            bool stillReferenced = this.configuration.ModifiedMods.Values
+                .Any(entry => entry.TextureProviders.Values.Any(p => p.Equals(providerId, StringComparison.OrdinalIgnoreCase)));
+
+            if (!stillReferenced) {
+                this.pluginLog.Info($"[ModSwapper] Cascading reset to linked texture provider: {providerId}");
+                ResetModInternal(providerId, visited);
+            }
+        }
+
+        return localRestored;
     }
 }

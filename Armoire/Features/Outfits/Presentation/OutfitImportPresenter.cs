@@ -10,6 +10,8 @@ using System.Linq;
 using System.Text.Json;
 
 public class OutfitImportPresenter : IOutfitImportPresenter {
+    private const int MaxDecompressedBytes = 2 * 1024 * 1024; // 2 MB safety cap against zip bombs
+
     private readonly OutfitRepository repository;
     private readonly IPenumbraClient penumbraClient;
 
@@ -54,7 +56,18 @@ public class OutfitImportPresenter : IOutfitImportPresenter {
             using var gzipStream = new GZipStream(compressedStream, CompressionMode.Decompress);
             using var resultStream = new MemoryStream();
 
-            gzipStream.CopyTo(resultStream);
+            byte[] buffer = new byte[8192];
+            int totalBytesRead = 0;
+            int bytesRead;
+            while ((bytesRead = gzipStream.Read(buffer, 0, buffer.Length)) > 0) {
+                totalBytesRead += bytesRead;
+                if (totalBytesRead > MaxDecompressedBytes) {
+                    this.ErrorMessage = "Import_ErrorCorrupted";
+                    return;
+                }
+                resultStream.Write(buffer, 0, bytesRead);
+            }
+
             string json = System.Text.Encoding.UTF8.GetString(resultStream.ToArray());
 
             // 2. Rebuild the Outfit object

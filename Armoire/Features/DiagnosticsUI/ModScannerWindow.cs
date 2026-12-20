@@ -26,6 +26,7 @@ public class ModScannerWindow {
             // If the user clicks the red X, we cancel the scan to be safe
             if (!windowOpen) {
                 this.presenter.CancelScan();
+                ImGui.End();
                 return;
             }
 

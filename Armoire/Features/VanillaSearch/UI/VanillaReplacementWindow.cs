@@ -114,8 +114,8 @@ public class VanillaReplacementWindow {
                     ImGui.PopID();
                     ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
                 }
-                ImGui.EndChild();
             }
+            ImGui.EndChild();
         }
         ImGui.End();
     }

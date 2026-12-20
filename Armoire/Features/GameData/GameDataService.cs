@@ -47,12 +47,28 @@ public class GameDataService : IGameDataService {
             string modelId = string.Empty;
             string slotKey = string.Empty;
 
-            if (slot.MainHand == 1) { modelId = $"w{primaryId:D4}"; slotKey = "wpn"; } else if (slot.OffHand == 1) { modelId = $"w{primaryId:D4}"; slotKey = "sub"; } else if (slot.Head == 1) { modelId = $"e{primaryId:D4}"; slotKey = "met"; } else if (slot.Body == 1) { modelId = $"e{primaryId:D4}"; slotKey = "top"; } else if (slot.Gloves == 1) { modelId = $"e{primaryId:D4}"; slotKey = "glv"; } else if (slot.Legs == 1) { modelId = $"e{primaryId:D4}"; slotKey = "dwn"; } else if (slot.Feet == 1) { modelId = $"e{primaryId:D4}"; slotKey = "sho"; }
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        // FIX: Enforce the 'a' prefix for all standard FFXIV accessory slots
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        else if (slot.Ears == 1) { modelId = $"a{primaryId:D4}"; slotKey = "ear"; } else if (slot.Neck == 1) { modelId = $"a{primaryId:D4}"; slotKey = "nek"; } else if (slot.Wrists == 1) { modelId = $"a{primaryId:D4}"; slotKey = "wrs"; } else if (slot.FingerR == 1) { modelId = $"a{primaryId:D4}"; slotKey = "rir"; } else if (slot.FingerL == 1) { modelId = $"a{primaryId:D4}"; slotKey = "ril"; }
+            if (slot.MainHand == 1) { modelId = $"w{primaryId:D4}"; slotKey = "wpn"; }
+            else if (slot.OffHand == 1) { modelId = $"w{primaryId:D4}"; slotKey = "sub"; }
+            else if (slot.Head == 1) { modelId = $"e{primaryId:D4}"; slotKey = "met"; }
+            else if (slot.Body == 1) { modelId = $"e{primaryId:D4}"; slotKey = "top"; }
+            else if (slot.Gloves == 1) { modelId = $"e{primaryId:D4}"; slotKey = "glv"; }
+            else if (slot.Legs == 1) { modelId = $"e{primaryId:D4}"; slotKey = "dwn"; }
+            else if (slot.Feet == 1) { modelId = $"e{primaryId:D4}"; slotKey = "sho"; }
+            else if (slot.Ears == 1) { modelId = $"a{primaryId:D4}"; slotKey = "ear"; }
+            else if (slot.Neck == 1) { modelId = $"a{primaryId:D4}"; slotKey = "nek"; }
+            else if (slot.Wrists == 1) { modelId = $"a{primaryId:D4}"; slotKey = "wrs"; }
+            else if (slot.FingerR == 1 || slot.FingerL == 1) {
+                modelId = $"a{primaryId:D4}";
+                slotKey = slot.FingerR == 1 ? "rir" : "ril";
+            }
 
             if (!string.IsNullOrEmpty(modelId) && !string.IsNullOrEmpty(slotKey)) {
                 this.equipmentModelCache.TryAdd($"{modelId}_{slotKey}", (itemName, item.Icon, item.RowId, item.LevelEquip, item.LevelItem.RowId));
+                // Rings in FFXIV have both FingerR and FingerL enabled: index both rir and ril
+                if (slot.FingerR == 1 && slot.FingerL == 1) {
+                    this.equipmentModelCache.TryAdd($"{modelId}_ril", (itemName, item.Icon, item.RowId, item.LevelEquip, item.LevelItem.RowId));
+                }
+
                 this.itemIdToModelIdCache.TryAdd(item.RowId, modelId);
                 this.itemIdInfoCache.TryAdd(item.RowId, new ResolvedItem {
                     Name = itemName,
@@ -115,6 +131,7 @@ public class GameDataService : IGameDataService {
                 result.SlotKey = "sub";
                 result.Name = AppendFileType(subCache.Name, lowerPath);
                 result.IconId = subCache.IconId;
+                result.ItemId = subCache.ItemId;
                 result.EquipLevel = subCache.EquipLevel;
                 result.ItemLevel = subCache.ItemLevel;
                 return result;
@@ -123,6 +140,7 @@ public class GameDataService : IGameDataService {
                 result.SlotKey = "wpn";
                 result.Name = AppendFileType(mainCache.Name, lowerPath);
                 result.IconId = mainCache.IconId;
+                result.ItemId = mainCache.ItemId;
                 result.EquipLevel = mainCache.EquipLevel;
                 result.ItemLevel = mainCache.ItemLevel;
                 return result;

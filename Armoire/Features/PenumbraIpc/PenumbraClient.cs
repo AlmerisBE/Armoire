@@ -163,6 +163,9 @@ public class PenumbraClient : IPenumbraClient, IDisposable {
         try {
             // On récupère l'ID de la collection active pour activer le mod au bon endroit
             var activeCollection = GetActiveCollection();
+            if (activeCollection.Id == Guid.Empty) {
+                return false;
+            }
 
             // Invoke prend : (Guid collectionId, string modDirectory, bool enabled)
             var result = this.trySetModSubscriber.Invoke(activeCollection.Id, modDirectory, true);

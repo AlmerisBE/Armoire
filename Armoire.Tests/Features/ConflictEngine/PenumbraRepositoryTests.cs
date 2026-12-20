@@ -105,4 +105,34 @@ public class PenumbraRepositoryTests {
         Assert.Contains("Head", loser.ConflictingSlots);
         Assert.DoesNotContain("Body", loser.ConflictingSlots); // Bit 0 was not selected, so no body conflict
     }
+
+    [Fact]
+    public void ComputeEffectiveState_WithCollectionInheritance_ChildOverridesParent() {
+        // Arrange
+        var repo = new PenumbraRepository(this.mockPluginLog, this.mockScannerManager);
+        this.mockScannerManager.ModCache.Returns(new Dictionary<string, ArmoireModCacheEntry>());
+
+        var parent = new PenumbraCollection { Id = "ParentCol", Name = "Parent" };
+        parent.LocalSettings["ModShared"] = new PenumbraMod { Id = "ModShared", Name = "Shared Mod", IsEnabled = false, Priority = 1 };
+        parent.LocalSettings["ModParentOnly"] = new PenumbraMod { Id = "ModParentOnly", Name = "Parent Mod", IsEnabled = true, Priority = 2 };
+
+        var child = new PenumbraCollection { Id = "ChildCol", Name = "Child" };
+        child.ParentIds.Add("ParentCol");
+        child.LocalSettings["ModShared"] = new PenumbraMod { Id = "ModShared", Name = "Shared Mod", IsEnabled = true, Priority = 50 };
+
+        InjectMockCache(repo, new Dictionary<string, PenumbraCollection> {
+            { "ParentCol", parent },
+            { "ChildCol", child }
+        });
+
+        // Act
+        var state = repo.ComputeEffectiveState("ChildCol");
+
+        // Assert
+        Assert.Equal(new[] { "Child", "Parent" }, state.HierarchyNames);
+        Assert.True(state.EffectiveMods["ModShared"].IsEnabled);
+        Assert.Equal(50, state.EffectiveMods["ModShared"].Priority);
+        Assert.Equal("Child", state.EffectiveMods["ModShared"].SourceCollectionName);
+        Assert.True(state.EffectiveMods["ModParentOnly"].IsEnabled);
+    }
 }
