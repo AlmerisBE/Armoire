@@ -18,6 +18,10 @@ public class MainWindowPresenter : IMainWindowPresenter {
     private readonly ArmoireConfiguration configuration;
     private readonly IDalamudPluginInterface pluginInterface;
 
+    private string cachedModDirectory = string.Empty;
+    private DateTime lastModDirectoryFetchUtc = DateTime.MinValue;
+    private static readonly TimeSpan ModDirectoryCacheTtl = TimeSpan.FromSeconds(5);
+
     public string ConnectedCharacter => this.statusPresenter.ConnectedCharacter;
     public int TotalInstalledMods => this.statusPresenter.TotalIpcMods;
     public int ConfiguredMods => this.statusPresenter.ConfiguredMods;
@@ -28,7 +32,16 @@ public class MainWindowPresenter : IMainWindowPresenter {
     public int IgnoredConflictsCount => this.conflictPresenter.UnresolvedConflicts.Count;
     public int ResolvedConflictsCount => this.configuration.ModifiedMods.Count;
 
-    public string PenumbraModDirectory => this.penumbraClient.GetModDirectory();
+    public string PenumbraModDirectory {
+        get {
+            var now = DateTime.UtcNow;
+            if (string.IsNullOrEmpty(this.cachedModDirectory) || (now - this.lastModDirectoryFetchUtc) >= ModDirectoryCacheTtl) {
+                this.cachedModDirectory = this.penumbraClient.GetModDirectory();
+                this.lastModDirectoryFetchUtc = now;
+            }
+            return this.cachedModDirectory;
+        }
+    }
     public string PluginVersion => this.pluginInterface.Manifest.AssemblyVersion.ToString();
     public string PluginAuthor => this.pluginInterface.Manifest.Author;
 
@@ -83,7 +96,7 @@ public class MainWindowPresenter : IMainWindowPresenter {
     }
 
     public void OpenDiscord() {
-        Util.OpenLink("https://discord.gg/your-invite-link"); // Remplace par ton vrai lien
+        Util.OpenLink("https://discord.gg/2pgppfVmCu");
     }
 
     public bool IsModActivelyPatched(string modId) => this.conflictPresenter.IsModActivelyPatched(modId);

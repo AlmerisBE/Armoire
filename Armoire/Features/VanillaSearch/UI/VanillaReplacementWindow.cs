@@ -64,55 +64,81 @@ public class VanillaReplacementWindow {
             var filteredItems = this.presenter.FilteredItems;
 
             if (ImGui.BeginChild("VanillaItemsList", new Vector2(0, 0), true)) {
-                if (!filteredItems.Any()) {
+                if (filteredItems.Count == 0) {
                     ImGui.Spacing();
                     ImGui.TextDisabled(this.loc.GetString("UI_VanillaWindow_NoResults"));
-                }
+                } else {
+                    // Virtualize the list: only render rows currently visible in the scroll viewport
+                    float rowHeight = 40f + (ImGui.GetStyle().ItemSpacing.Y * 3f) + 1f;
+                    float scrollY = ImGui.GetScrollY();
+                    float visibleHeight = ImGui.GetWindowHeight();
 
-                foreach (var item in filteredItems) {
-                    ImGui.PushID($"vanilla_{item.ItemId}");
+                    int startIndex = System.Math.Max(0, (int)(scrollY / rowHeight) - 2);
+                    int endIndex = System.Math.Min(filteredItems.Count, (int)((scrollY + visibleHeight) / rowHeight) + 3);
 
-                    if (item.IconId > 0) {
-                        var iconWrap = this.textureProvider.GetFromGameIcon(new GameIconLookup(item.IconId)).GetWrapOrDefault();
-                        if (iconWrap != null) {
-                            ImGui.Image(iconWrap.Handle, new Vector2(40, 40));
+                    if (startIndex > 0) {
+                        ImGui.Dummy(new Vector2(0, startIndex * rowHeight));
+                    }
+
+                    for (int i = startIndex; i < endIndex; i++) {
+                        var item = filteredItems[i];
+                        ImGui.PushID($"vanilla_{item.ItemId}");
+
+                        ImGui.BeginGroup();
+                        if (item.IconId > 0) {
+                            var iconWrap = this.textureProvider.GetFromGameIcon(new GameIconLookup(item.IconId)).GetWrapOrDefault();
+                            if (iconWrap != null) {
+                                ImGui.Image(iconWrap.Handle, new Vector2(40, 40));
+                                ImGui.SameLine();
+                            } else {
+                                ImGui.Dummy(new Vector2(40, 40));
+                                ImGui.SameLine();
+                            }
+                        } else {
+                            ImGui.Dummy(new Vector2(40, 40));
                             ImGui.SameLine();
                         }
-                    }
 
-                    Vector2 textPos = ImGui.GetCursorPos();
-                    ImGui.SetCursorPos(new Vector2(textPos.X, textPos.Y + 2));
-                    ImGui.TextUnformatted(item.Name);
+                        Vector2 textPos = ImGui.GetCursorPos();
+                        ImGui.SetCursorPos(new Vector2(textPos.X, textPos.Y + 2));
+                        ImGui.TextUnformatted(item.Name);
 
-                    if (item.EquipLevel > 0 || item.ItemLevel > 0) {
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosY(textPos.Y + 2);
-                        ImGui.TextDisabled($"(Niv. {item.EquipLevel} - iLvl {item.ItemLevel})");
-                    }
-
-                    ImGui.SetCursorPos(new Vector2(textPos.X, textPos.Y + 18));
-                    ImGui.TextDisabled($"{item.ExpansionName} | {item.Origin}");
-
-                    ImGui.SameLine(ImGui.GetWindowWidth() - 90);
-                    ImGui.SetCursorPosY(textPos.Y + 6);
-
-                    // Glamourer Context Menu
-                    if (ImGui.BeginPopupContextItem($"vanilla_ctx_{item.ItemId}")) {
-                        if (ImGui.Selectable(this.loc.GetString("UI_ContextMenu_EquipGlamourer"))) {
-                            this.presenter.EquipItemInGame(item.ItemId);
+                        if (item.EquipLevel > 0 || item.ItemLevel > 0) {
+                            ImGui.SameLine();
+                            ImGui.SetCursorPosY(textPos.Y + 2);
+                            ImGui.TextDisabled($"(Niv. {item.EquipLevel} - iLvl {item.ItemLevel})");
                         }
-                        ImGui.EndPopup();
-                    }
-                    if (ImGui.IsItemHovered()) {
-                        ImGui.SetTooltip("Clic-droit pour plus d'options");
+
+                        ImGui.SetCursorPos(new Vector2(textPos.X, textPos.Y + 18));
+                        ImGui.TextDisabled($"{item.ExpansionName} | {item.Origin}");
+                        ImGui.EndGroup();
+
+                        // Glamourer Context Menu anchored to the full item info group
+                        if (ImGui.BeginPopupContextItem($"vanilla_ctx_{item.ItemId}")) {
+                            if (ImGui.Selectable(this.loc.GetString("UI_ContextMenu_EquipGlamourer"))) {
+                                this.presenter.EquipItemInGame(item.ItemId);
+                            }
+                            ImGui.EndPopup();
+                        }
+                        if (ImGui.IsItemHovered()) {
+                            ImGui.SetTooltip(this.loc.GetString("UI_ContextMenu_Tooltip"));
+                        }
+
+                        ImGui.SameLine(ImGui.GetWindowWidth() - 90);
+                        ImGui.SetCursorPosY(textPos.Y + 6);
+
+                        if (ImGui.Button(this.loc.GetString("UI_VanillaWindow_BtnChoose"))) {
+                            this.presenter.SelectReplacement(item.ModelId);
+                        }
+
+                        ImGui.PopID();
+                        ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
                     }
 
-                    if (ImGui.Button(this.loc.GetString("UI_VanillaWindow_BtnChoose"))) {
-                        this.presenter.SelectReplacement(item.ModelId);
+                    int remainingRows = filteredItems.Count - endIndex;
+                    if (remainingRows > 0) {
+                        ImGui.Dummy(new Vector2(0, remainingRows * rowHeight));
                     }
-
-                    ImGui.PopID();
-                    ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
                 }
             }
             ImGui.EndChild();

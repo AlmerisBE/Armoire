@@ -10,16 +10,19 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-public class ConflictListPresenter : IConflictListPresenter {
+public class ConflictListPresenter : IConflictListPresenter, IDisposable {
     private readonly ArmoireConfiguration config;
     private readonly IModSwapperService swapperService;
     private readonly IPenumbraClient penumbraClient;
     private readonly IModDetailsPresenter modDetailsPresenter;
+    private readonly IPenumbraSyncManager syncManager;
 
     public bool IsVisible { get; set; } = false;
     public string SearchQuery { get; set; } = string.Empty;
 
     private List<PenumbraMod> currentConflicts = new();
+    private readonly Dictionary<string, bool> patchedStateCache = new(StringComparer.OrdinalIgnoreCase);
+    private string cachedModDirectory = string.Empty;
 
     public IReadOnlyDictionary<string, ModifiedModEntry> FilteredModifiedMods {
         get {
@@ -57,15 +60,21 @@ public class ConflictListPresenter : IConflictListPresenter {
         this.swapperService = swapperService;
         this.penumbraClient = penumbraClient;
         this.modDetailsPresenter = modDetailsPresenter;
+        this.syncManager = syncManager;
 
         // Automatically ingest live conflict data whenever Penumbra syncs
-        syncManager.OnStatusUpdated += (result) => {
-            if (result != null) {
-                UpdateLiveConflicts(result.ConflictingMods);
-            } else {
-                UpdateLiveConflicts(new List<PenumbraMod>());
-            }
-        };
+        this.syncManager.OnStatusUpdated += HandleStatusUpdated;
+    }
+
+    private void HandleStatusUpdated(PenumbraStatusResult? result) {
+        this.patchedStateCache.Clear();
+        this.cachedModDirectory = string.Empty;
+
+        if (result != null) {
+            UpdateLiveConflicts(result.ConflictingMods);
+        } else {
+            UpdateLiveConflicts(new List<PenumbraMod>());
+        }
     }
 
     public void Open() {
@@ -82,22 +91,29 @@ public class ConflictListPresenter : IConflictListPresenter {
     }
 
     public bool IsModActivelyPatched(string modId) {
-        string rootDir = this.penumbraClient.GetModDirectory();
-        if (string.IsNullOrEmpty(rootDir)) {
+        if (this.patchedStateCache.TryGetValue(modId, out bool cachedResult)) {
+            return cachedResult;
+        }
+
+        if (string.IsNullOrEmpty(this.cachedModDirectory)) {
+            this.cachedModDirectory = this.penumbraClient.GetModDirectory();
+        }
+
+        if (string.IsNullOrEmpty(this.cachedModDirectory)) {
             return false;
         }
 
-        string fullModPath = Path.Combine(rootDir, modId);
-        if (!Directory.Exists(fullModPath)) {
-            return false;
-        }
+        string fullModPath = Path.Combine(this.cachedModDirectory, modId);
+        bool isPatched = Directory.Exists(fullModPath) &&
+                         Directory.GetFiles(fullModPath, "*.armoire_bak", SearchOption.TopDirectoryOnly).Length > 0;
 
-        var backupFiles = Directory.GetFiles(fullModPath, "*.armoire_bak", SearchOption.TopDirectoryOnly);
-        return backupFiles.Length > 0;
+        this.patchedStateCache[modId] = isPatched;
+        return isPatched;
     }
 
     public void ResetMod(string modId) {
         this.swapperService.ResetMod(modId);
+        this.patchedStateCache.Clear();
     }
 
     public void RestoreMod(string modId, Dictionary<string, string> swaps) {
@@ -105,5 +121,10 @@ public class ConflictListPresenter : IConflictListPresenter {
             // We pass an empty string for the texture provider fallback during a simple restore
             this.swapperService.PerformSwap(modId, swapInfo.Key, swapInfo.Value, string.Empty);
         }
+        this.patchedStateCache.Remove(modId);
+    }
+
+    public void Dispose() {
+        this.syncManager.OnStatusUpdated -= HandleStatusUpdated;
     }
 }

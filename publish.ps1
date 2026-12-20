@@ -15,7 +15,6 @@ Write-Host "Lancement de la publication pour la version $tagVersion..." -Foregro
 # Définition des chemins (ajuste-les si l'arborescence est légèrement différente)
 $csprojPath = "Armoire\Armoire.csproj"
 $pluginJsonPath = "Armoire\Armoire.json"
-$repoJsonPath = "repo.json"
 
 # 2. Mise à jour de Armoire.csproj
 if (Test-Path $csprojPath) {
@@ -33,31 +32,14 @@ if (Test-Path $pluginJsonPath) {
     Write-Warning "Fichier $pluginJsonPath introuvable."
 }
 
-# 4. Mise à jour de repo.json (Version et liens)
-if (Test-Path $repoJsonPath) {
-    Write-Host "Mise à jour de $repoJsonPath..."
-    $repoContent = Get-Content $repoJsonPath -Raw
-    
-    # Remplacement de l'AssemblyVersion normale et Testing
-    $repoContent = $repoContent -replace '"AssemblyVersion":\s*".*"', "`"AssemblyVersion`": `"$NewVersion`""
-    $repoContent = $repoContent -replace '"TestingAssemblyVersion":\s*".*"', "`"TestingAssemblyVersion`": `"$NewVersion`""
-    
-    # Remplacement du tag dans les URLs de téléchargement
-    $repoContent = $repoContent -replace 'download/v[^/]+/latest.zip', "download/$tagVersion/latest.zip"
-    
-    Set-Content -Path $repoJsonPath -Value $repoContent -NoNewline
-} else {
-    Write-Warning "Fichier $repoJsonPath introuvable."
-}
-
-# 5. Opérations Git
+# 4. Opérations Git
 Write-Host "Exécution des commandes Git..." -ForegroundColor Yellow
 
 # S'assurer qu'on est sur dev
 git checkout dev
 
 # Ajouter et commiter les fichiers modifiés
-git add $csprojPath $pluginJsonPath $repoJsonPath $PSCommandPath
+git add $csprojPath $pluginJsonPath $PSCommandPath
 git commit -m "ci: bump version to $NewVersion"
 
 # Pousser dev sur GitHub
