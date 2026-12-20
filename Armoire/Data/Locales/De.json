@@ -178,5 +178,18 @@
   "UI_VanillaWindow_SearchExp": "Erweiterung...",
   "UI_VanillaWindow_SearchName": "Suche nach Name...",
   "UI_VanillaWindow_SearchOrigin": "Herkunft...",
-  "UI_VanillaWindow_Title": "Vanilla-Gegenstandsuche"
+  "UI_VanillaWindow_Title": "Vanilla-Gegenstandsuche",
+  "ModDetails_TabSummary": "Zusammenfassung (Ausrüstungsbogen)",
+  "ModDetails_TabAdvanced": "Dateien (Erweiterte Ansicht)",
+  "ModDetails_BtnResetMod": "Mod zurücksetzen (Standardeinstellungen)",
+  "ModDetails_BtnEquipMod": "Ganzen Mod ausrüsten",
+  "Slot_Customization": "Anpassung",
+  "Slot_SystemFiles": "Systemdateien",
+  "ModDetails_ItemConflict": "(Im Konflikt mit: {0})",
+  "ModDetails_ItemActive": "(Aktiv und angewendet)",
+  "UI_ContextMenu_Tooltip": "Rechtsklick für weitere Optionen",
+  "Conflict_BtnEquip": "Ausrüsten",
+  "Main_ResolvedNoMatch": "Keine aufgelösten Mods entsprechen dieser Suche.",
+  "Main_HomeNoMatch": "Keine Konflikte entsprechen dieser Suche.",
+  "OutfitDetails_VisualEquip": "Visuelle Ausrüstung"
 }

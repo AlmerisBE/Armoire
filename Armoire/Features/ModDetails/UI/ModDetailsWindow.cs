@@ -51,12 +51,12 @@ public class ModDetailsWindow {
 
             if (ImGui.BeginTabBar("ModDetailsTabs")) {
 
-                if (ImGui.BeginTabItem("Résumé (Fiche d'équipement)")) {
+                if (ImGui.BeginTabItem(this.loc.GetString("ModDetails_TabSummary"))) {
                     DrawCharacterSheetView();
                     ImGui.EndTabItem();
                 }
 
-                if (ImGui.BeginTabItem("Fichiers (Vue Avancée)")) {
+                if (ImGui.BeginTabItem(this.loc.GetString("ModDetails_TabAdvanced"))) {
                     DrawAdvancedFilesView();
                     ImGui.EndTabItem();
                 }
@@ -103,25 +103,19 @@ public class ModDetailsWindow {
 
         ImGui.Spacing();
 
-        DrawSpecificSlot("custom", "Customisation");
-        DrawSpecificSlot("unknown", "Fichiers Système");
-
-        ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
-
-        if (ImGui.Button("Réinitialiser le mod (Paramètres par défaut)")) {
-            this.presenter.ResetCurrentMod();
-        }
+        DrawSpecificSlot("custom", this.loc.GetString("Slot_Customization"));
+        DrawSpecificSlot("unknown", this.loc.GetString("Slot_SystemFiles"));
 
         ImGui.Spacing(); ImGui.Separator();
         ImGui.Spacing();
 
         // Add the new Equip button
-        if (ImGui.Button("Équiper tout le mod")) {
+        if (ImGui.Button(this.loc.GetString("ModDetails_BtnEquipMod"))) {
             this.presenter.EquipCurrentMod();
         }
         ImGui.SameLine();
 
-        if (ImGui.Button("Réinitialiser le mod (Paramètres par défaut)")) {
+        if (ImGui.Button(this.loc.GetString("ModDetails_BtnResetMod"))) {
             this.presenter.ResetCurrentMod();
         }
     }
@@ -224,15 +218,14 @@ public class ModDetailsWindow {
 
             if (item.IsConflicting) {
                 ImGui.SetCursorPos(new Vector2(cursorPos.X, cursorPos.Y + 20));
-                ImGui.TextColored(new Vector4(1.0f, 0.3f, 0.3f, 1.0f), $"(En conflit avec : {string.Join(", ", item.OverwrittenByMods)})");
+                ImGui.TextColored(new Vector4(1.0f, 0.3f, 0.3f, 1.0f), string.Format(this.loc.GetString("ModDetails_ItemConflict"), string.Join(", ", item.OverwrittenByMods)));
             } else {
                 ImGui.SetCursorPos(new Vector2(cursorPos.X, cursorPos.Y + 20));
-                ImGui.TextColored(new Vector4(0.4f, 1, 0.4f, 1), "(Actif et appliqué)");
+                ImGui.TextColored(new Vector4(0.4f, 1, 0.4f, 1), this.loc.GetString("ModDetails_ItemActive"));
             }
 
             ImGui.EndGroup();
 
-            // Glamourer Context Menu hooks onto the whole group bounding box area seamlessly
             if (item.ItemId > 0 && ImGui.BeginPopupContextItem($"mod_ctx_{item.BaseName}_{item.IconId}")) {
                 if (ImGui.Selectable(this.loc.GetString("UI_ContextMenu_EquipGlamourer"))) {
                     this.presenter.EquipItem(item.ItemId, slotKey);
@@ -240,7 +233,7 @@ public class ModDetailsWindow {
                 ImGui.EndPopup();
             }
             if (ImGui.IsItemHovered()) {
-                ImGui.SetTooltip("Clic-droit pour plus d'options");
+                ImGui.SetTooltip(this.loc.GetString("UI_ContextMenu_Tooltip"));
             }
 
             // Handle click anywhere on the row to trigger the vanilla selection window opening sequence

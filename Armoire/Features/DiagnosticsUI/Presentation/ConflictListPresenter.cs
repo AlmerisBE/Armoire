@@ -34,10 +34,12 @@ public class ConflictListPresenter : IConflictListPresenter {
         }
     }
 
+    public IReadOnlyList<PenumbraMod> UnresolvedConflicts =>
+        this.currentConflicts.Where(m => !this.config.ModifiedMods.ContainsKey(m.Id)).ToList();
+
     public IReadOnlyList<PenumbraMod> FilteredConflicts {
         get {
-            return this.currentConflicts
-                .Where(m => !this.config.ModifiedMods.ContainsKey(m.Id))
+            return this.UnresolvedConflicts
                 .Where(m => string.IsNullOrWhiteSpace(this.SearchQuery) ||
                             m.Name.Contains(this.SearchQuery, StringComparison.OrdinalIgnoreCase) ||
                             m.OverwrittenBy.Any(winner => winner.Contains(this.SearchQuery, StringComparison.OrdinalIgnoreCase)))

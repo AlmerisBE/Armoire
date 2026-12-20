@@ -6,6 +6,7 @@ using Armoire.Features.ModDetails.Presentation;
 using Armoire.Features.PenumbraIpc;
 using Dalamud.Plugin;
 using Dalamud.Utility;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -21,23 +22,46 @@ public class MainWindowPresenter : IMainWindowPresenter {
     public int TotalInstalledMods => this.statusPresenter.TotalIpcMods;
     public int ConfiguredMods => this.statusPresenter.ConfiguredMods;
     public int ActiveMods => this.statusPresenter.EnabledMods;
-
     public string MainCollectionName => this.statusPresenter.ActiveCollections.FirstOrDefault()?.Name ?? "Défaut";
 
-    public int IgnoredConflictsCount => this.conflictPresenter.FilteredConflicts.Count;
+    // We base the global count on the raw unresolved conflicts list
+    public int IgnoredConflictsCount => this.conflictPresenter.UnresolvedConflicts.Count;
     public int ResolvedConflictsCount => this.configuration.ModifiedMods.Count;
 
     public string PenumbraModDirectory => this.penumbraClient.GetModDirectory();
     public string PluginVersion => this.pluginInterface.Manifest.AssemblyVersion.ToString();
     public string PluginAuthor => this.pluginInterface.Manifest.Author;
-    public IReadOnlyList<PenumbraMod> CurrentConflicts => this.conflictPresenter.FilteredConflicts;
 
-    public string ConflictSearchQuery {
-        get => this.conflictPresenter.SearchQuery;
-        set => this.conflictPresenter.SearchQuery = value;
+    public string HomeSearchQuery { get; set; } = string.Empty;
+    public string ResolvedSearchQuery { get; set; } = string.Empty;
+
+    // Locally filtered list for the Home tab
+    public IReadOnlyList<PenumbraMod> CurrentConflicts {
+        get {
+            var list = this.conflictPresenter.UnresolvedConflicts;
+            if (string.IsNullOrWhiteSpace(this.HomeSearchQuery)) {
+                return list;
+            }
+
+            return list.Where(m =>
+                m.Name.Contains(this.HomeSearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                m.OverwrittenBy.Any(w => w.Contains(this.HomeSearchQuery, StringComparison.OrdinalIgnoreCase))
+            ).ToList();
+        }
     }
 
-    public IReadOnlyDictionary<string, ModifiedModEntry> ResolvedMods => this.conflictPresenter.FilteredModifiedMods;
+    // Locally filtered list for the Resolved tab
+    public IReadOnlyDictionary<string, ModifiedModEntry> ResolvedMods {
+        get {
+            var dict = this.configuration.ModifiedMods;
+            if (string.IsNullOrWhiteSpace(this.ResolvedSearchQuery)) {
+                return dict;
+            }
+
+            return dict.Where(kvp => kvp.Value.ModName.Contains(this.ResolvedSearchQuery, StringComparison.OrdinalIgnoreCase))
+                       .ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+        }
+    }
 
     public MainWindowPresenter(
         IPenumbraStatusPresenter statusPresenter,
@@ -59,8 +83,7 @@ public class MainWindowPresenter : IMainWindowPresenter {
     }
 
     public void OpenDiscord() {
-        // Replace with your actual Discord invite link
-        Util.OpenLink("https://discord.gg/your-invite-link");
+        Util.OpenLink("https://discord.gg/your-invite-link"); // Remplace par ton vrai lien
     }
 
     public bool IsModActivelyPatched(string modId) => this.conflictPresenter.IsModActivelyPatched(modId);

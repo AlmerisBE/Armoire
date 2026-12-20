@@ -18,6 +18,11 @@ public interface IConflictListPresenter {
     /// </summary>
     IReadOnlyList<PenumbraMod> FilteredConflicts { get; }
 
+    /// <summary>
+    /// Gets the raw list of vanilla conflicts, excluding already modified mods, without any text filtering.
+    /// </summary>
+    IReadOnlyList<PenumbraMod> UnresolvedConflicts { get; }
+
     // --- ACTIONS ---
     void Open();
     void UpdateLiveConflicts(List<PenumbraMod> liveConflicts);

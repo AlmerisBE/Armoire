@@ -20,8 +20,10 @@ public interface IMainWindowPresenter {
     string PluginAuthor { get; }
 
     // --- CONFLICTS & RESOLUTIONS ---
+    string HomeSearchQuery { get; set; }
+    string ResolvedSearchQuery { get; set; }
+
     IReadOnlyList<PenumbraMod> CurrentConflicts { get; }
-    string ConflictSearchQuery { get; set; }
     IReadOnlyDictionary<string, ModifiedModEntry> ResolvedMods { get; }
 
     // --- ACTIONS ---

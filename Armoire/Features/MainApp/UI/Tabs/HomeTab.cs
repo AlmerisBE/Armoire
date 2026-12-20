@@ -16,56 +16,61 @@ public class HomeTab {
 
     public void Draw() {
         ImGui.Spacing();
-
         // Render the collection summary sentence
         ImGui.TextWrapped(string.Format(this.loc.GetString("Main_HomeSummary"),
             this.presenter.TotalInstalledMods,
             this.presenter.ConfiguredMods,
             this.presenter.ActiveMods,
             this.presenter.MainCollectionName));
-
         ImGui.Spacing();
 
+        // We check if there are ANY conflicts in the game before drawing the section
         if (this.presenter.IgnoredConflictsCount > 0) {
-            ImGui.TextColored(new Vector4(1.0f, 0.6f, 0.0f, 1.0f), string.Format(this.loc.GetString("Main_HomeConflicts"), this.presenter.IgnoredConflictsCount));
-            ImGui.Spacing();
 
-            // Conflict filtering query input
-            string query = this.presenter.ConflictSearchQuery;
+            // 1. ALWAYS draw the search bar
+            string query = this.presenter.HomeSearchQuery;
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-            if (ImGui.InputTextWithHint("##SearchConflict", this.loc.GetString("Conflict_SearchHint"), ref query, 256)) {
-                this.presenter.ConflictSearchQuery = query;
+            if (ImGui.InputTextWithHint("##searchHome", this.loc.GetString("Conflict_SearchHint"), ref query, 256)) {
+                this.presenter.HomeSearchQuery = query;
             }
             ImGui.Spacing();
 
-            // Active remaining conflicts list
-            // Reduced to 3 columns: Victim, Winners, and Action Button
-            if (ImGui.BeginTable("ConflictsTable", 3, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable)) {
-                ImGui.TableSetupScrollFreeze(0, 1);
-                ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColVictim"), ImGuiTableColumnFlags.WidthStretch);
-                ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColWinners"), ImGuiTableColumnFlags.WidthStretch);
-                ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColAction"), ImGuiTableColumnFlags.WidthFixed, 150f);
-                ImGui.TableHeadersRow();
+            // 2. Retrieve the dynamically filtered list
+            var conflicts = this.presenter.CurrentConflicts;
 
-                foreach (var mod in this.presenter.CurrentConflicts) {
-                    ImGui.TableNextRow();
+            // 3. Draw the table OR the "No results" message based on the filter
+            if (conflicts.Count > 0) {
+                ImGui.TextColored(new Vector4(1.0f, 0.6f, 0.0f, 1.0f), string.Format(this.loc.GetString("Main_HomeConflicts"), conflicts.Count));
+                ImGui.Spacing();
 
-                    // Column 1: Victim Mod Name
-                    ImGui.TableNextColumn();
-                    ImGui.TextUnformatted(mod.Name);
+                if (ImGui.BeginTable("ConflictsTable", 3, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable)) {
+                    ImGui.TableSetupScrollFreeze(0, 1);
+                    ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColVictim"), ImGuiTableColumnFlags.WidthStretch);
+                    ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColWinners"), ImGuiTableColumnFlags.WidthStretch);
+                    ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColAction"), ImGuiTableColumnFlags.WidthFixed, 150f);
+                    ImGui.TableHeadersRow();
 
-                    // Column 2: Overwritten By (Winners)
-                    ImGui.TableNextColumn();
-                    ImGui.TextColored(new Vector4(1.0f, 0.4f, 0.0f, 1.0f), string.Join(", ", mod.OverwrittenBy));
+                    foreach (var mod in conflicts) {
+                        ImGui.TableNextRow();
 
-                    // Column 3: Resolution Action Button
-                    ImGui.TableNextColumn();
-                    if (ImGui.Button($"{this.loc.GetString("Main_HomeResolveBtn")}##{mod.Id}")) {
-                        // Triggers the opening of the ModDetailsWindow via the presenter
-                        this.presenter.OpenConflictResolution(mod.Id);
+                        // Column 1: Victim Mod Name
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(mod.Name);
+
+                        // Column 2: Overwritten By (Winners)
+                        ImGui.TableNextColumn();
+                        ImGui.TextColored(new Vector4(1.0f, 0.4f, 0.0f, 1.0f), string.Join(", ", mod.OverwrittenBy));
+
+                        // Column 3: Resolution Action Button
+                        ImGui.TableNextColumn();
+                        if (ImGui.Button($"{this.loc.GetString("Main_HomeResolveBtn")}##{mod.Id}")) {
+                            this.presenter.OpenConflictResolution(mod.Id);
+                        }
                     }
+                    ImGui.EndTable();
                 }
-                ImGui.EndTable();
+            } else {
+                ImGui.TextDisabled(this.loc.GetString("Main_HomeNoMatch"));
             }
         } else {
             ImGui.TextColored(new Vector4(0.2f, 1.0f, 0.2f, 1.0f), this.loc.GetString("Main_HomeNoConflicts"));

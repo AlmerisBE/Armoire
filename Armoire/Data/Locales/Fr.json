@@ -178,5 +178,18 @@
   "UI_VanillaWindow_SearchExp": "Extension...",
   "UI_VanillaWindow_SearchName": "Rechercher par nom...",
   "UI_VanillaWindow_SearchOrigin": "Origine...",
-  "UI_VanillaWindow_Title": "Recherche d'objet Vanilla"
+  "UI_VanillaWindow_Title": "Recherche d'objet Vanilla",
+  "ModDetails_TabSummary": "Résumé (Fiche d'équipement)",
+  "ModDetails_TabAdvanced": "Fichiers (Vue Avancée)",
+  "ModDetails_BtnResetMod": "Réinitialiser le mod (Paramètres par défaut)",
+  "ModDetails_BtnEquipMod": "Équiper tout le mod",
+  "Slot_Customization": "Customisation",
+  "Slot_SystemFiles": "Fichiers Système",
+  "ModDetails_ItemConflict": "(En conflit avec : {0})",
+  "ModDetails_ItemActive": "(Actif et appliqué)",
+  "UI_ContextMenu_Tooltip": "Clic-droit pour plus d'options",
+  "Conflict_BtnEquip": "Équiper",
+  "Main_ResolvedNoMatch": "Aucun mod résolu ne correspond à cette recherche.",
+  "Main_HomeNoMatch": "Aucun conflit ne correspond à cette recherche.",
+  "OutfitDetails_VisualEquip": "Équipement visuel"
 }
