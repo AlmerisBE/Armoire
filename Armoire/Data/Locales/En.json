@@ -178,5 +178,18 @@
   "UI_VanillaWindow_SearchExp": "Expansion...",
   "UI_VanillaWindow_SearchName": "Search by name...",
   "UI_VanillaWindow_SearchOrigin": "Origin...",
-  "UI_VanillaWindow_Title": "Vanilla Item Search"
+  "UI_VanillaWindow_Title": "Vanilla Item Search",
+  "ModDetails_TabSummary": "Summary (Equipment Sheet)",
+  "ModDetails_TabAdvanced": "Files (Advanced View)",
+  "ModDetails_BtnResetMod": "Reset mod (Default settings)",
+  "ModDetails_BtnEquipMod": "Equip full mod",
+  "Slot_Customization": "Customization",
+  "Slot_SystemFiles": "System Files",
+  "ModDetails_ItemConflict": "(Conflicting with: {0})",
+  "ModDetails_ItemActive": "(Active and applied)",
+  "UI_ContextMenu_Tooltip": "Right-click for more options",
+  "Conflict_BtnEquip": "Equip",
+  "Main_ResolvedNoMatch": "No resolved mods match this search.",
+  "Main_HomeNoMatch": "No conflicts match this search.",
+  "OutfitDetails_VisualEquip": "Visual Equipment"
 }

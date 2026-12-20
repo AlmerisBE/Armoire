@@ -178,5 +178,18 @@
   "UI_VanillaWindow_SearchExp": "拡張パッケージ...",
   "UI_VanillaWindow_SearchName": "名前で検索...",
   "UI_VanillaWindow_SearchOrigin": "入手元...",
-  "UI_VanillaWindow_Title": "Vanillaアイテム検索"
+  "UI_VanillaWindow_Title": "Vanillaアイテム検索",
+  "ModDetails_TabSummary": "概要（装備シート）",
+  "ModDetails_TabAdvanced": "ファイル（詳細ビュー）",
+  "ModDetails_BtnResetMod": "Modをリセット（デフォルト設定）",
+  "ModDetails_BtnEquipMod": "Mod全体を装備",
+  "Slot_Customization": "カスタマイズ",
+  "Slot_SystemFiles": "システムファイル",
+  "ModDetails_ItemConflict": "（{0} と競合中）",
+  "ModDetails_ItemActive": "（アクティブ・適用済み）",
+  "UI_ContextMenu_Tooltip": "右クリックでその他のオプション",
+  "Conflict_BtnEquip": "装備",
+  "Main_ResolvedNoMatch": "この検索に一致する解決済みのModはありません。",
+  "Main_HomeNoMatch": "この検索に一致する競合はありません。",
+  "OutfitDetails_VisualEquip": "外見装備"
 }

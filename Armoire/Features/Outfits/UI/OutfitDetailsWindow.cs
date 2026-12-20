@@ -105,7 +105,7 @@ public class OutfitDetailsWindow {
 
             // --- TABLE 1: EQUIPMENT ---
             ImGui.SetWindowFontScale(1.2f);
-            ImGui.TextColored(new Vector4(0.4f, 0.8f, 1.0f, 1.0f), "Équipement visuel");
+            ImGui.TextColored(new Vector4(0.4f, 0.8f, 1.0f, 1.0f), this.loc.GetString("OutfitDetails_VisualEquip"));
             ImGui.SetWindowFontScale(1.0f);
             ImGui.Spacing();
 

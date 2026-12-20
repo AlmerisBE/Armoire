@@ -17,14 +17,22 @@ public class BinaryPatcher : IBinaryPatcher {
             return localFilePath;
         }
 
+        byte[] searchBytes = System.Text.Encoding.ASCII.GetBytes(oldModelId.ToLowerInvariant());
+        byte[] replaceBytes = System.Text.Encoding.ASCII.GetBytes(targetModelId.ToLowerInvariant());
+        if (searchBytes.Length == 0 || searchBytes.Length != replaceBytes.Length) {
+            this.pluginLog.Warning($"[BinaryPatcher] Refusing binary patch with mismatched model ID lengths: '{oldModelId}' -> '{targetModelId}'.");
+            return localFilePath;
+        }
+
         string extension = Path.GetExtension(localFilePath);
-        string newLocalPath = localFilePath.Replace(extension, $"_{targetModelId}_armoire{extension}", StringComparison.OrdinalIgnoreCase);
+        string basePath = string.IsNullOrEmpty(extension)
+            ? localFilePath
+            : localFilePath[..^extension.Length];
+        string newLocalPath = $"{basePath}_{targetModelId}_armoire{extension}";
         string absolutePatchPath = Path.Combine(fullModPath, newLocalPath);
 
         try {
             byte[] fileBytes = File.ReadAllBytes(absoluteOriginalPath);
-            byte[] searchBytes = System.Text.Encoding.ASCII.GetBytes(oldModelId.ToLowerInvariant());
-            byte[] replaceBytes = System.Text.Encoding.ASCII.GetBytes(targetModelId.ToLowerInvariant());
 
             // Iterate through the binary array to find and replace the ASCII model ID
             for (int i = 0; i <= fileBytes.Length - searchBytes.Length; i++) {

@@ -15,28 +15,33 @@ public class ResolvedTab {
 
     public void Draw() {
         ImGui.Spacing();
-        var resolvedMods = this.presenter.ResolvedMods;
 
-        if (resolvedMods.Count == 0) {
+        // If there are absolutely no resolved mods in the config, show the empty state
+        if (this.presenter.ResolvedConflictsCount == 0) {
             ImGui.TextDisabled(this.loc.GetString("Main_ResolvedEmpty"));
             return;
         }
 
-        // Search text criteria
-        string query = this.presenter.ConflictSearchQuery;
+        // 1. Independent search text criteria
+        string query = this.presenter.ResolvedSearchQuery;
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        if (ImGui.InputTextWithHint("##SearchResolved", this.loc.GetString("Conflict_SearchHint"), ref query, 256)) {
-            this.presenter.ConflictSearchQuery = query;
+        if (ImGui.InputTextWithHint("##searchResolved", this.loc.GetString("Conflict_SearchHint"), ref query, 256)) {
+            this.presenter.ResolvedSearchQuery = query;
         }
         ImGui.Spacing();
 
-        // Already resolved/patched mods grid
+        // 2. Retrieve filtered mods
+        var resolvedMods = this.presenter.ResolvedMods;
+        if (resolvedMods.Count == 0) {
+            ImGui.TextDisabled(this.loc.GetString("Main_ResolvedNoMatch"));
+            return;
+        }
+
+        // 3. Draw grid
         if (ImGui.BeginTable("ResolvedModsTable", 3, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY)) {
             ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColModName"), ImGuiTableColumnFlags.WidthStretch);
             ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColState"), ImGuiTableColumnFlags.WidthFixed, 150f);
-
-            // Increased width to accommodate the new Equip button
             ImGui.TableSetupColumn(this.loc.GetString("Conflict_ColAction"), ImGuiTableColumnFlags.WidthFixed, 180f);
             ImGui.TableHeadersRow();
 
@@ -68,8 +73,7 @@ public class ResolvedTab {
 
                 ImGui.TableNextColumn();
 
-                // Add the new Equip button
-                if (ImGui.Button($"Équiper##equip_{modId}")) {
+                if (ImGui.Button($"{this.loc.GetString("Conflict_BtnEquip")}##equip_{modId}")) {
                     this.presenter.EquipMod(modId);
                 }
                 ImGui.SameLine();

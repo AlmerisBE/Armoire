@@ -13,6 +13,8 @@ public class JsonMutationEngine : IJsonMutationEngine {
     private readonly IPluginLog pluginLog;
 
     private readonly Regex modelIdRegex = new Regex(@"([ewa]\d{4})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex raceRegex = new Regex(@"c\d{4}", RegexOptions.Compiled);
+    private static readonly Regex variantFolderRegex = new Regex(@"/v\d{4}/", RegexOptions.Compiled);
 
     public JsonMutationEngine(IBinaryPatcher binaryPatcher, IPluginLog pluginLog) {
         this.binaryPatcher = binaryPatcher;
@@ -63,7 +65,6 @@ public class JsonMutationEngine : IJsonMutationEngine {
                             string targetPath = this.modelIdRegex.Replace(originalGamePath, targetModelId).Replace("_top", "_dwn");
 
                             // Apply the universal clone (c0101) for virtual redirections
-                            var raceRegex = new Regex(@"c\d{4}");
                             string universalTargetPath = raceRegex.Replace(targetPath, "c0101");
 
                             // Create deep clones BEFORE removing the property to avoid Newtonsoft parent-graph exceptions
@@ -114,11 +115,13 @@ public class JsonMutationEngine : IJsonMutationEngine {
 
             if (IsPathMatchingSlot(originalGamePath, slotKey)) {
                 // ACCESSORY SAFETY: Skip mismatched internal accessory IDs
-                if (targetModelId.StartsWith("a")) {
+                if (targetModelId.StartsWith("a", StringComparison.OrdinalIgnoreCase)) {
                     bool isMismatchedAccessory =
-                        (slotKey == "wrs" && !originalGamePath.Contains("_wrs")) ||
-                        (slotKey == "rir" && !originalGamePath.Contains("_rir")) ||
-                        (slotKey == "ear" && !originalGamePath.Contains("_ear"));
+                        (slotKey == "wrs" && !originalGamePath.Contains("_wrs", StringComparison.OrdinalIgnoreCase)) ||
+                        (slotKey == "rir" && !originalGamePath.Contains("_rir", StringComparison.OrdinalIgnoreCase)) ||
+                        (slotKey == "ril" && !originalGamePath.Contains("_ril", StringComparison.OrdinalIgnoreCase)) ||
+                        (slotKey == "ear" && !originalGamePath.Contains("_ear", StringComparison.OrdinalIgnoreCase)) ||
+                        (slotKey == "nek" && !originalGamePath.Contains("_nek", StringComparison.OrdinalIgnoreCase));
 
                     if (isMismatchedAccessory) {
                         continue;
@@ -144,12 +147,10 @@ public class JsonMutationEngine : IJsonMutationEngine {
             var pathsToRegister = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             pathsToRegister.Add(newGamePath);
 
-            var raceRegex = new Regex(@"c\d{4}");
             string unisexPath = raceRegex.Replace(newGamePath, "c0101");
             pathsToRegister.Add(unisexPath);
 
             var expandedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var variantFolderRegex = new Regex(@"/v\d{4}/");
 
             // We flood the variant folders (/v0001/, /v0002/, /v0003/) to ensure Penumbra intercepts 
             // the game's request. We intentionally DO NOT flood the _a.mtrl / _b.mtrl suffixes anymore,
@@ -178,10 +179,10 @@ public class JsonMutationEngine : IJsonMutationEngine {
                 : string.Empty;
 
             // --- 2. DUAL BINARY PATCHING ---
+            // Only .mdl and .mtrl embed ASCII model references; .tex files are raw pixel data
             if (!string.IsNullOrEmpty(localStr) &&
                 (localStr.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) ||
-                 localStr.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase) ||
-                 localStr.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)) &&
+                 localStr.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)) &&
                  !string.IsNullOrEmpty(oldModelId)) {
 
                 string patchedPath = this.binaryPatcher.PatchBinaryFile(fullModPath, localStr, oldModelId, targetModelId);

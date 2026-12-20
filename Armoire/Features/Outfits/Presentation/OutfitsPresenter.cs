@@ -16,7 +16,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 
-public class OutfitsPresenter : IOutfitsPresenter {
+public class OutfitsPresenter : IOutfitsPresenter, IDisposable {
     private readonly IPenumbraSyncManager syncManager;
     private readonly IGlamourerClient glamourerClient;
     private readonly OutfitRepository repository;
@@ -47,9 +47,11 @@ public class OutfitsPresenter : IOutfitsPresenter {
         this.loc = loc;
 
         // Keep track of active mods via the sync manager event
-        this.syncManager.OnStatusUpdated += (result) => {
-            this.latestGlobalState = result?.GlobalState;
-        };
+        this.syncManager.OnStatusUpdated += HandleStatusUpdated;
+    }
+
+    private void HandleStatusUpdated(PenumbraStatusResult? result) {
+        this.latestGlobalState = result?.GlobalState;
     }
 
     public void CreateOutfit(string name) {
@@ -321,5 +323,9 @@ public class OutfitsPresenter : IOutfitsPresenter {
 
     public void UpdateOutfit(ArmoireOutfit outfit) {
         this.repository.UpdateOutfit(outfit);
+    }
+
+    public void Dispose() {
+        this.syncManager.OnStatusUpdated -= HandleStatusUpdated;
     }
 }

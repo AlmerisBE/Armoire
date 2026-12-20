@@ -27,6 +27,7 @@ public class ModScannerManager : IModScannerManager, IDisposable {
     private CancellationTokenSource? cancellationTokenSource;
     private readonly ManualResetEventSlim pauseEvent = new(true);
     private Dictionary<string, string> modsToScan = new(StringComparer.OrdinalIgnoreCase);
+    private volatile bool isDisposed = false;
 
     public ScanState State { get; private set; } = ScanState.Idle;
     public int TotalMods => this.totalMods;
@@ -90,7 +91,11 @@ public class ModScannerManager : IModScannerManager, IDisposable {
                 var newCache = new ConcurrentDictionary<string, ArmoireModCacheEntry>(StringComparer.OrdinalIgnoreCase);
 
                 Parallel.ForEach(this.modsToScan, parallelOptions, kvp => {
-                    this.pauseEvent.Wait(token);
+                    try {
+                        this.pauseEvent.Wait(token);
+                    } catch (ObjectDisposedException) {
+                        return;
+                    }
                     var entry = ProcessSingleMod(modDirectory, kvp.Key, kvp.Value, jsonOptions);
 
                     if (entry != null) {
@@ -225,34 +230,53 @@ public class ModScannerManager : IModScannerManager, IDisposable {
     }
 
     private void HandleFileSystemEvent(string fullPath, WatcherChangeTypes changeType) {
+        if (this.isDisposed) {
+            return;
+        }
+
         bool isDirectory = Directory.Exists(fullPath);
-        bool isTargetJson = fullPath.EndsWith("default_mod.json", StringComparison.OrdinalIgnoreCase) ||
-                            fullPath.EndsWith("meta.json", StringComparison.OrdinalIgnoreCase);
+        string fileName = Path.GetFileName(fullPath);
+        bool isTargetJson = fileName.Equals("default_mod.json", StringComparison.OrdinalIgnoreCase) ||
+                            fileName.Equals("meta.json", StringComparison.OrdinalIgnoreCase) ||
+                            (fileName.StartsWith("group_", StringComparison.OrdinalIgnoreCase) &&
+                             fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
 
         if (!isDirectory && !isTargetJson && changeType != WatcherChangeTypes.Deleted) {
             return;
         }
 
         var modDirectory = this.penumbraClient.GetModDirectory();
+        if (string.IsNullOrEmpty(modDirectory)) {
+            return;
+        }
+
         var relativePath = Path.GetRelativePath(modDirectory, fullPath);
         var dirName = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
 
-        if (string.IsNullOrEmpty(dirName) || dirName == ".") {
+        if (string.IsNullOrEmpty(dirName) || dirName == "." || dirName == "..") {
             return;
         }
 
         _ = Task.Run(() => {
             try {
+                if (this.isDisposed) {
+                    return;
+                }
+
                 if (changeType == WatcherChangeTypes.Deleted && !Directory.Exists(Path.Combine(modDirectory, dirName))) {
-                    if (this.modCache.TryRemove(dirName, out _)) {
+                    if (this.modCache.TryRemove(dirName, out _) && !this.isDisposed) {
                         this.OnCacheUpdated?.Invoke();
                     }
                 } else {
                     Thread.Sleep(200);
+                    if (this.isDisposed) {
+                        return;
+                    }
+
                     var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                     var newEntry = ProcessSingleMod(modDirectory, dirName, string.Empty, jsonOptions);
 
-                    if (newEntry != null) {
+                    if (newEntry != null && !this.isDisposed) {
                         this.modCache[dirName] = newEntry;
                         this.OnCacheUpdated?.Invoke();
                     }
@@ -272,7 +296,9 @@ public class ModScannerManager : IModScannerManager, IDisposable {
     private void SendNotification(string title, string content, NotificationType type) => this.notificationManager.AddNotification(new Notification { Title = title, Content = content, Type = type });
 
     public void Dispose() {
+        this.isDisposed = true;
         CancelScan();
+        this.pauseEvent.Set();
         this.pauseEvent.Dispose();
         if (this.watcher != null) {
             this.watcher.EnableRaisingEvents = false;

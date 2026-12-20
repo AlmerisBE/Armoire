@@ -15,22 +15,58 @@ public class VanillaReplacementPresenter : IVanillaReplacementPresenter {
     private readonly IGlamourerClient glamourerClient;
 
     public bool IsVisible { get; set; } = false;
-    public string SearchName { get; set; } = string.Empty;
-    public string SearchExpansion { get; set; } = string.Empty;
-    public string SearchOrigin { get; set; } = string.Empty;
+
+    private string searchName = string.Empty;
+    public string SearchName {
+        get => this.searchName;
+        set {
+            if (this.searchName != value) {
+                this.searchName = value;
+                this.isFilterDirty = true;
+            }
+        }
+    }
+
+    private string searchExpansion = string.Empty;
+    public string SearchExpansion {
+        get => this.searchExpansion;
+        set {
+            if (this.searchExpansion != value) {
+                this.searchExpansion = value;
+                this.isFilterDirty = true;
+            }
+        }
+    }
+
+    private string searchOrigin = string.Empty;
+    public string SearchOrigin {
+        get => this.searchOrigin;
+        set {
+            if (this.searchOrigin != value) {
+                this.searchOrigin = value;
+                this.isFilterDirty = true;
+            }
+        }
+    }
 
     private string currentSlotKey = string.Empty;
     private string currentModId = string.Empty;
     private string currentTextureProviderId = string.Empty;
     private List<VanillaItem> availableItems = new();
+    private List<VanillaItem> cachedFilteredItems = new();
+    private bool isFilterDirty = true;
 
     public IReadOnlyList<VanillaItem> FilteredItems {
         get {
-            return this.availableItems.Where(i =>
-                (string.IsNullOrWhiteSpace(this.SearchName) || i.Name.Contains(this.SearchName, StringComparison.OrdinalIgnoreCase)) &&
-                (string.IsNullOrWhiteSpace(this.SearchExpansion) || i.ExpansionName.Contains(this.SearchExpansion, StringComparison.OrdinalIgnoreCase)) &&
-                (string.IsNullOrWhiteSpace(this.SearchOrigin) || i.Origin.Contains(this.SearchOrigin, StringComparison.OrdinalIgnoreCase))
-            ).ToList();
+            if (this.isFilterDirty) {
+                this.cachedFilteredItems = this.availableItems.Where(i =>
+                    (string.IsNullOrWhiteSpace(this.searchName) || i.Name.Contains(this.searchName, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(this.searchExpansion) || i.ExpansionName.Contains(this.searchExpansion, StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(this.searchOrigin) || i.Origin.Contains(this.searchOrigin, StringComparison.OrdinalIgnoreCase))
+                ).ToList();
+                this.isFilterDirty = false;
+            }
+            return this.cachedFilteredItems;
         }
     }
 
@@ -55,6 +91,7 @@ public class VanillaReplacementPresenter : IVanillaReplacementPresenter {
 
         // Fetch eligible items immediately on open
         this.availableItems = this.searchService.GetAvailableReplacements(slotKey, globalState);
+        this.isFilterDirty = true;
         this.IsVisible = true;
     }
 

@@ -117,7 +117,11 @@ public class GlamourerClient : IGlamourerClient {
 
         try {
             // Apply the state to the local player character (index 0)
-            this.applyStateSubscriber.Invoke(base64State, 0);
+            var result = this.applyStateSubscriber.Invoke(base64State, 0);
+            if (result != GlamourerApiEc.Success) {
+                this.pluginLog.Warning($"[GlamourerClient] Failed to apply Base64 state. Error: {result}");
+                return false;
+            }
             return true;
         } catch (Exception ex) {
             this.pluginLog.Error(ex, "[GlamourerClient] Failed to apply Base64 state via Glamourer IPC.");

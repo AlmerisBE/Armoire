@@ -4,9 +4,10 @@ using Armoire.Features.ConflictEngine;
 using Armoire.Features.ConflictEngine.Models;
 using Armoire.Features.LocalScanner;
 using Armoire.Features.LocalScanner.Models;
+using System;
 using System.Collections.Generic;
 
-public class PenumbraStatusPresenter : IPenumbraStatusPresenter {
+public class PenumbraStatusPresenter : IPenumbraStatusPresenter, IDisposable {
     private readonly IPenumbraSyncManager syncManager;
     private readonly IModScannerManager scannerManager;
     private readonly IConflictListPresenter conflictListPresenter;
@@ -88,5 +89,9 @@ public class PenumbraStatusPresenter : IPenumbraStatusPresenter {
             }
         }
         this.ActiveCollections = nodes;
+    }
+
+    public void Dispose() {
+        this.syncManager.OnStatusUpdated -= UpdateStats;
     }
 }
